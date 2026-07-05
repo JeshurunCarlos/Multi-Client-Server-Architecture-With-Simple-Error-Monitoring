@@ -25,11 +25,9 @@ int main(int argc, char const *argv[]){
     int connectStatus = connect(gyroFD, (struct sockaddr*)&gyroservAddr,sizeof(gyroservAddr));
     
     if (connectStatus == -1) {
-        perror ("Ground Station (Server) Is Not Active. Execute Ground Station First");
+        perror ("Ground Station Not Live. Execute Ground Station First\n");
         return 1;
     }
-
-    //Ensure DataPack Has The Time, Random Data, .. Ready To Transmit To The GroundStation (Server.c)
     srand(time(NULL));
 
     while(1){

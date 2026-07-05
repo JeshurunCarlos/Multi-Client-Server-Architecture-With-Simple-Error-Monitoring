@@ -154,7 +154,7 @@ int main(int argc, char const *argv[]) {
         rot_analysis(datapackets[2].rand_data, datapackets[3].rand_data);
 
         for (int i = 0; i < 4; ++i) {
-            printf("%02d:%02d:%02d -> ProgramID: %s | Packet Number: %d | Random Data: %d\n",
+            printf("%02d:%02d:%02d -> ProgramID: %s | Packet Number: %d | Data: %d\n",
                 datapackets[i].cur_time.tm_hour, datapackets[i].cur_time.tm_min, datapackets[i].cur_time.tm_sec,
                 datapackets[i].program_id, datapackets[i].pack_num, datapackets[i].rand_data);
         }

@@ -40,6 +40,7 @@ void error_monitor(const char *error_mes){
         printf("Rocket Is On Fire\n");
     }else if (strcmp(error_mes, errors[1]) == 0){
         printf("Spinning Out Of Control\n");
+
     }else if (strcmp(error_mes, errors[2]) == 0){
         printf("System Functioning Optimally\n");
     }else{
@@ -57,16 +58,16 @@ void rot_analysis(int spin1, int spin2){
     data_count++;
 
     if (data_count >= 3){
-        int condt = (data_arr[0] > 90) &&
-                           (data_arr[1] > 90) &&
-                           (data_arr[2] > 90);
+        int condt = (data_arr[0] > 90) && (data_arr[1] > 90) && (data_arr[2] > 90);
+        if (spin2 > 16){
+            if (condt == 1){
+                error_monitor(mess_list[0]);
+            } else {
 
-        if (spin2 > 16 || condt){
-            error_monitor(mess_list[0]);
-        } else {
-            error_monitor(mess_list[1]);
+            }
+        } else if (spin2 <= 16 && !condt){
+             error_monitor(mess_list[1]);
         }
-
         data_count = 0;
         memset(data_arr, 0, sizeof(data_arr));
     }
@@ -88,7 +89,7 @@ int main(int argc, char const *argv[]) {
     gsAddr.sin_addr.s_addr = INADDR_ANY;
     int master_soc, mul_soc, bind_soc, listen_soc;
     int cli = TRUE;
-    const char *program_id[4] = {"TPCT01", "TPTH02", "GYRK04", "ACCR03"};
+    const char *program_id[4] = {"TPCT01", "TPTH02", "ACCR03", "GYRK04"};
 
     master_soc = socket(AF_INET, SOCK_STREAM, 0);
     mul_soc = setsockopt(master_soc, SOL_SOCKET, SO_REUSEADDR, (char *)&cli, sizeof(cli));
@@ -117,7 +118,7 @@ int main(int argc, char const *argv[]) {
 
     printf("Ground Station Ready To Receive.....\n");
 
-    signal(SIGINT, handle_sigint);
+    // signal(SIGINT, handle_sigint);
 
     int program_sockets[4] = {0};
     int connected_programs = 0;
@@ -162,8 +163,8 @@ int main(int argc, char const *argv[]) {
         for (int i = 0; i < 4; ++i) {
             int status = receive_packet(program_sockets[i], &datap[i]);
             if (status <= 0) {
-                perror("Receive Failed");
-                goto shutdown;
+                perror("No Active Clients / Receive Failed");
+                // goto shutdown;
             }
         }
 
@@ -178,12 +179,12 @@ int main(int argc, char const *argv[]) {
         printf("\n");
         sleep(1);
     }
-shutdown:
-    for (int i = 0; i < 4; ++i) {
-        if (program_sockets[i] != 0) {
-            close(program_sockets[i]);
-        }
-    }
+// shutdown:
+//     for (int i = 0; i < 4; ++i) {
+//         if (program_sockets[i] != 0) {
+//             close(program_sockets[i]);
+//         }
+//     }
     close(master_soc);
     return 0;
 }

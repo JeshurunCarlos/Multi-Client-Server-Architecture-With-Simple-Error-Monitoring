@@ -26,7 +26,7 @@ int main(int argc, char const *argv[]){
 
     int connectStatus = connect(tempconFD, (struct sockaddr*)&tcServAddr,sizeof(tcServAddr));
     if (connectStatus == -1) {
-        perror ("Ground Station (Server) Is Not Active. Execute Ground Station First");
+        perror ("Ground Station Not Live. Execute Ground Station First\n");
         return 1;
     }
     srand(time(NULL));
@@ -57,5 +57,6 @@ int main(int argc, char const *argv[]){
         sleep(1);
     }
     close(tempconFD);
+    printf("Temperature Control Client Killed");
     return 0;
 }

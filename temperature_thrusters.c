@@ -35,7 +35,7 @@ int main(int argc, char const *argv[]){
     int connectStatus = connect(thrustFD, (struct sockaddr*)&servAddr,sizeof(servAddr));
     
     if (connectStatus == -1) {
-        perror ("Ground Station (Server) Is Not Active. Execute Ground Station First");
+        perror ("Ground Station Not Live. Execute Ground Station First\n");
         return 1;
     }
     srand(time(NULL));
@@ -67,5 +67,6 @@ int main(int argc, char const *argv[]){
         sleep(1);
     }
     close(thrustFD);
+    
     return 0;
 }
