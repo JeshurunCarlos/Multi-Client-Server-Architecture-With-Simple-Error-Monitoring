@@ -1,11 +1,4 @@
-#include<stdlib.h>
-#include<stdio.h>
-#include<string.h>
-#include<sys/socket.h>
-#include<arpa/inet.h>
-#include<unistd.h>
-#include<time.h>
-#include"socket.h"
+#include"socket.h" 
 
 int rand_generate(){
     int upper_limit = 360;
@@ -33,6 +26,7 @@ int main(int argc, char const *argv[]){
     while(1){
         static int packet_count = 0;
         DataPacket payload;
+        char clientn[] = "Gyro Rocket";
         memset(&payload, 0, sizeof(payload));
         strncpy(payload.program_id, "GYRK04" , sizeof(payload.program_id) - 1);
         payload.program_id[sizeof(payload.program_id) - 1] = '\0';
@@ -44,16 +38,8 @@ int main(int argc, char const *argv[]){
         printf("Data : ");
         printf("%d\n", rand_generate());
         payload.rand_data = rand_generate();
-
-        int bytes_sent = send(gyroFD, (void *)&payload, sizeof(payload), 0);
-        if (bytes_sent == -1){
-            perror("Gyro_Data Not Delivered");
-        }
-        else {
-            printf("Gyro_Data Delivered To GS");
-        }
+        thread_create(gyroFD, payload, clientn);
         sleep(1); 
     }
-    printf("Server Closed Connection");
-    close(gyroFD);
+    return 0;
 }

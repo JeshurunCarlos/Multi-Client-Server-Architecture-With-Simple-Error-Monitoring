@@ -36,6 +36,7 @@ int main(int argc, char const *argv[]){
     while(1){
         static int packet_count = 0;
         DataPacket payload;
+        char clientn[] = "Acc Rocket";
         memset(&payload, 0, sizeof(payload));
         strncpy(payload.program_id, "ACCR03" , sizeof(payload.program_id) - 1);
         payload.program_id[sizeof(payload.program_id) - 1] = '\0';
@@ -47,17 +48,8 @@ int main(int argc, char const *argv[]){
         printf("Data: ");
         printf("%d\n", rand_generate());
         payload.rand_data = rand_generate();
-
-        int bytes_sent = send(accFD, (void *)&payload, sizeof(payload), 0);
-        if (bytes_sent == -1){
-            perror("Acc_Data Not Delivered\n");
-        }
-        else {
-            printf("Acc_Data Delivered Successfully\n");
-        }
+        thread_create(accFD, payload, "Acc Rocket");
         sleep(1);
     }
-    close(accFD);
-    printf("Acceleration Client Ended");
     return 0;
 }

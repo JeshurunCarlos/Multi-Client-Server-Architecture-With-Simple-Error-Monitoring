@@ -6,18 +6,29 @@
 #include<unistd.h>
 #include<time.h>
 #include"socket.h"
+#include<pthread.h>
 
+int rand_generate(void);
+void thread_create(int socketFD, DataPacket dataload, const char *progn);
+void *send_data_gs(void *arg);
 
-int rand_generate(){
-    int16_t upper_limit = 100;
-    int16_t lower_limit = -100;
-    srand(time(NULL));
-    int rand_val = rand() % (((upper_limit - lower_limit + 1) + lower_limit));
-    return rand_val;
+int rand_generate(void) {
+    static int seeded = 0;
+    int upper_limit = 100;
+    int lower_limit = -100;
+
+    if (!seeded) {
+        srand((unsigned)time(NULL));
+        seeded = 1;
+    }
+
+    return lower_limit + rand() % (upper_limit - lower_limit + 1);
 }
 
 int main(int argc, char const *argv[]){
-    int tempconFD = socket(AF_INET, SOCK_STREAM, 0);
+    (void)argc;
+    (void)argv;
+    int tempconFD = create_socket();
     struct sockaddr_in tcServAddr;
     memset(&tcServAddr, 0, sizeof(tcServAddr));
     tcServAddr.sin_family = AF_INET;
@@ -34,6 +45,7 @@ int main(int argc, char const *argv[]){
     while(1){
         static int packet_count = 0;
         DataPacket payload;
+        char clientn[] = "Temp Con";
         memset(&payload, 0, sizeof(payload));
         strncpy(payload.program_id, "TPCT01" , sizeof(payload.program_id) - 1);
         payload.program_id[sizeof(payload.program_id) - 1] = '\0';
@@ -45,18 +57,9 @@ int main(int argc, char const *argv[]){
         printf("Data: ");
         printf("%d\n", rand_generate());
         payload.rand_data = rand_generate();
-
-        int bytes_sent = send(tempconFD, (void *)&payload, sizeof(payload), 0);
-        if (bytes_sent == -1){
-            perror("Temp_Con Packet Not Delivered\n");
-            break;
-        }
-        else {
-            printf("Temp_Con Delivered To GS\n");
-        }
+        thread_create(tempconFD, payload, clientn);
         sleep(1);
     }
-    close(tempconFD);
-    printf("Temperature Control Client Killed");
+    printf("Temperature Control Client Stopped");
     return 0;
 }

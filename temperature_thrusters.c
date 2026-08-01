@@ -7,12 +7,10 @@
 #include<time.h>
 #include"socket.h"
 
-// time_t timestamp = time(NULL);
-// struct tm *cur_time = localtime(&timestamp);
-// printf("%02d:%02d:%02d\n", cur_time->tm_hour, cur_time->tm_min, cur_time->tm_sec);
-// sleep(1);
+int rand_generate(void);
+void thread_create(int socketFD, DataPacket dataload, const char *progn);
+void *send_data_gs(void *arg);
 
-//Random Number Generator
 int rand_generate(){
     //Generate A Random Number Between -100 & 100
     int upper_limit = 100;
@@ -44,6 +42,7 @@ int main(int argc, char const *argv[]){
         //Ensure DataPack Has The Time, Random Data, .. Ready To Transmit To The GroundStation (Server.c)
         static int packet_count = 0;
         DataPacket thrusters;
+        char clientn[] = "Temp Con";
         memset(&thrusters, 0, sizeof(thrusters));
         strncpy(thrusters.program_id, "TPTH02", sizeof(thrusters.program_id) -1);
         thrusters.program_id[sizeof(thrusters.program_id) -1] = '\0';
@@ -55,18 +54,8 @@ int main(int argc, char const *argv[]){
         printf("Data: ");
         printf("%d\n", rand_generate());
         thrusters.rand_data = rand_generate();
-
-        int bytes_sent = send(thrustFD, (void *)&thrusters, sizeof(thrusters), 0);
-        if (bytes_sent == -1){
-            perror("Temp_Th_Data Send Failed\n");
-            break;
-        }
-        else {
-            printf("Temp_Th Data Sent To GS (Server)\n");
-        }
+        thread_create(thrustFD, thrusters, clientn);
         sleep(1);
     }
-    close(thrustFD);
-    
     return 0;
 }

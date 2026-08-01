@@ -1,17 +1,15 @@
-#include<stdio.h>
-#include<stdlib.h>
-#include<string.h>
-#include<signal.h>
-#include<unistd.h>
-#include<sys/socket.h>
-#include<arpa/inet.h>
-#include<time.h>
 #include"socket.h"
 
 #define TRUE 1
 #define FALSE 0
 
-volatile sig_atomic_t running  = 1;
+volatile sig_atomic_t running = 1;
+
+typedef struct {
+    int clientsocket;
+} ClientThreadArgs;
+
+void *client_handler(void *arg);
 
 void handle_sigint(int sign){
     (void)sign;
@@ -33,6 +31,9 @@ static int receive_packet(int clientsocket, DataPacket *datap){
     return receive_bytes;
 }
 
+// void connect_error_check(struct sockaddr_in *addr, signed int backlog){
+// }
+
 void error_monitor(const char *error_mes){
     const char *errors[] = {"ROF", "ROUC", "NP"};
 
@@ -47,7 +48,6 @@ void error_monitor(const char *error_mes){
         printf("Invalid Error Code\n");
     }
 }
-
 void rot_analysis(int spin1, int spin2){
     const char *mess_list[] = {"ROUC", "NP"};
     static int data_count = 0;
@@ -62,8 +62,6 @@ void rot_analysis(int spin1, int spin2){
         if (spin2 > 16){
             if (condt == 1){
                 error_monitor(mess_list[0]);
-            } else {
-
             }
         } else if (spin2 <= 16 && !condt){
              error_monitor(mess_list[1]);
@@ -82,35 +80,60 @@ void temp_analysis(int temp1, int temp2){
     }
 }
 
+void *client_handler(void *arg){
+    ClientThreadArgs *args = (ClientThreadArgs *)arg;
+    DataPacket datap;
+    memset(&datap, 0, sizeof(datap));
+
+    if (receive_packet(args->clientsocket, &datap) <= 0) {
+        perror("No Active Clients / Receive Failed");
+        close(args->clientsocket);
+        free(args);
+        return NULL;
+    }
+
+    printf("\n[Thread %lu] Received packet from client:\n", (unsigned long)pthread_self());
+    printf("[Thread %lu] Program ID: %s\n", (unsigned long)pthread_self(), datap.program_id);
+    printf("[Thread %lu] Packet Number: %d\n", (unsigned long)pthread_self(), datap.pack_num);
+    printf("[Thread %lu] Random Data: %d\n", (unsigned long)pthread_self(), datap.rand_data);
+    printf("[Thread %lu] Timestamp: %02d:%02d:%02d\n",
+           (unsigned long)pthread_self(),
+           datap.cur_time.tm_hour,
+           datap.cur_time.tm_min,
+           datap.cur_time.tm_sec);
+
+    close(args->clientsocket);
+    free(args);
+    return NULL;
+}
+
 int main(int argc, char const *argv[]) {
+    (void)argc;
+    (void)argv;
     struct sockaddr_in gsAddr;
     gsAddr.sin_family = AF_INET;
     gsAddr.sin_port = htons(PORT);
     gsAddr.sin_addr.s_addr = INADDR_ANY;
-    int master_soc, mul_soc, bind_soc, listen_soc;
     int cli = TRUE;
-    const char *program_id[4] = {"TPCT01", "TPTH02", "ACCR03", "GYRK04"};
 
-    master_soc = socket(AF_INET, SOCK_STREAM, 0);
-    mul_soc = setsockopt(master_soc, SOL_SOCKET, SO_REUSEADDR, (char *)&cli, sizeof(cli));
-    bind_soc = bind(master_soc, (struct sockaddr*)&gsAddr, sizeof(gsAddr));
-    listen_soc = listen(master_soc, 4);
-
-    if (master_soc < 0) {
+    int master_soc, mul_soc, bind_soc, listen_soc;
+    master_soc = create_socket();
+     if (master_soc < 0) {
         perror("\nSocket Failed");
         exit(EXIT_FAILURE);
     }
-
+    mul_soc = setsockopt(master_soc, SOL_SOCKET, SO_REUSEADDR, (char *)&cli, sizeof(cli));
     if (mul_soc < 0) {
         perror("\nSetting Socket Options");
         exit(EXIT_FAILURE);
     }
-
+    bind_soc = bind(master_soc, (struct sockaddr*)&gsAddr, sizeof(gsAddr));
     if (bind_soc < 0) {
         perror("\nBinding To Socket Address And Port Failed");
         exit(EXIT_FAILURE);
     }
 
+    listen_soc = listen(master_soc, 4);
     if (listen_soc < 0) {
         perror("\nListen");
         exit(EXIT_FAILURE);
@@ -118,73 +141,32 @@ int main(int argc, char const *argv[]) {
 
     printf("Ground Station Ready To Receive.....\n");
 
-    // signal(SIGINT, handle_sigint);
-
-    int program_sockets[4] = {0};
-    int connected_programs = 0;
-    int program_num = -1;
-
-    while (connected_programs < 4) {
+    while (running) {
         int clientsocket = accept(master_soc, NULL, NULL);
         if (clientsocket < 0) {
-            perror("accept");
+            perror("No Pending Requests For Connections");
             continue;
         }
 
-        DataPacket packet;
-        int packet_status = receive_packet(clientsocket, &packet);
-        if (packet_status <= 0) {
-            perror("Receive Failed");
+        ClientThreadArgs *args = malloc(sizeof(*args));
+        if (!args) {
+            perror("Error allocating thread arguments");
             close(clientsocket);
             continue;
         }
 
-        program_num = -1;
-        for (int i = 0; i < 4; ++i) {
-            if (strcmp(packet.program_id, program_id[i]) == 0) {
-                program_num = i;
-                break;
-            }
-        }
+        args->clientsocket = clientsocket;
 
-        if (program_num < 0 || program_sockets[program_num] != 0) {
+        pthread_t thread;
+        if (pthread_create(&thread, NULL, client_handler, args) != 0) {
+            perror("Thread Creation Failed");
+            free(args);
             close(clientsocket);
             continue;
         }
 
-        program_sockets[program_num] = clientsocket;
-        connected_programs++;
-        printf("Connected to %s\n", packet.program_id);
+        pthread_detach(thread);
     }
-    while(running){
-        DataPacket datap[4];
-        memset(datap, 0, sizeof(datap));
 
-        for (int i = 0; i < 4; ++i) {
-            int status = receive_packet(program_sockets[i], &datap[i]);
-            if (status <= 0) {
-                perror("No Active Clients / Receive Failed");
-                // goto shutdown;
-            }
-        }
-
-        temp_analysis(datap[0].rand_data, datap[1].rand_data);
-        rot_analysis(datap[2].rand_data, datap[3].rand_data);
-
-        for (int i = 0; i < 4; ++i) {
-            printf("%02d:%02d:%02d -> ProgramID: %s | Packet Number: %d | Random Data: %d\n",
-                datap[i].cur_time.tm_hour, datap[i].cur_time.tm_min, datap[i].cur_time.tm_sec,
-                datap[i].program_id, datap[i].pack_num, datap[i].rand_data);
-        }
-        printf("\n");
-        sleep(1);
-    }
-// shutdown:
-//     for (int i = 0; i < 4; ++i) {
-//         if (program_sockets[i] != 0) {
-//             close(program_sockets[i]);
-//         }
-//     }
-    close(master_soc);
     return 0;
 }
